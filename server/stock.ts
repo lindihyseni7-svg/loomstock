@@ -1,6 +1,7 @@
 import { sql, type Tx } from "./db";
 import { Problem } from "./errors";
 import type { Actor } from "./log";
+import { emit } from "./signals";
 
 export type Step = { variantId: string; kind: "SEWN" | "RESERVED" | "RELEASED" | "SOLD" | "RETURNED" | "COUNTED"; onHand: number; reserved: number; orderId?: string; cutId?: string; reason?: string | null };
 export type Held = { id: string; onHand: number; reserved: number; name: string };
@@ -11,7 +12,7 @@ export async function hold(tx: Tx, workspaceId: string, ids: string[]) {
   return new Map(rows.map((row) => [row.id, row]));
 }
 export async function move(tx: Tx, actor: Actor, steps: Step[]) {
-  for (const one of steps) await tx`insert into moves (workspace_id, variant_id, kind, on_hand, reserved, on_hand_after, reserved_after, order_id, cut_id, actor, reason) values (${actor.workspaceId}, ${one.variantId}, ${one.kind}, ${one.onHand}, ${one.reserved}, 0, 0, ${one.orderId ?? null}, ${one.cutId ?? null}, ${actor.name}, ${one.reason ?? null})`;
+  for (const one of steps) { const [after] = await tx<{ free: number }[]>`insert into moves (workspace_id, variant_id, kind, on_hand, reserved, on_hand_after, reserved_after, order_id, cut_id, actor, reason) values (${actor.workspaceId}, ${one.variantId}, ${one.kind}, ${one.onHand}, ${one.reserved}, 0, 0, ${one.orderId ?? null}, ${one.cutId ?? null}, ${actor.name}, ${one.reason ?? null}) returning on_hand_after - reserved_after as free`; if (after!.free > 0 && after!.free - (one.onHand - one.reserved) <= 0) await emit(tx, actor.workspaceId, "STOCK_BACK", { variantId: one.variantId }); }
 }
 /** Adds up all history again and compares it with the stock: clothes, reservations and centimetres of fabric. */
 export async function proof(workspaceId: string) {

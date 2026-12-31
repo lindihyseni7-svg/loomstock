@@ -4,6 +4,7 @@ import type { Measures, Pattern } from "../loom/patterns";
 import type { Me } from "./auth";
 import { json, sql, type Tx } from "./db";
 import { notFound, Problem } from "./errors";
+import { emit } from "./signals";
 import { actorOf, note } from "./log";
 import { fillDrafts } from "./orders";
 import { move } from "./stock";
@@ -59,7 +60,7 @@ export async function changeCut(me: Me, id: string, to: keyof typeof steps) {
     const [cut] = await tx<{ number: number; status: string; roll_id: string; length: number }[]>`select number, status, roll_id, length from cuts where id = ${id} and workspace_id = ${me.workspaceId} for update`; if (!cut) throw notFound();
     if (cut.status !== steps[to]) throw new Problem(409, `Cut ${cut.number} is ${cut.status.toLowerCase()} already.`);
     const about = { cutId: id };
-    if (to === "CUT") { const [roll] = await tx<{ left_cm: number; code: string }[]>`select left_cm, code from rolls where id = ${cut.roll_id} for update`; if (roll!.left_cm < cut.length) throw new Problem(409, `Only ${roll!.left_cm / 100} m are left on roll ${roll!.code}.`); await tx`insert into roll_moves (workspace_id, roll_id, kind, cm, left_after, cut_id, actor) values (${me.workspaceId}, ${cut.roll_id}, 'CUT', ${-cut.length}, 0, ${id}, ${me.name})`; await note(tx, actorOf(me), "CUT", `cut ${cut.length / 100} m of roll ${roll!.code}`, about); }
+    if (to === "CUT") { const [roll] = await tx<{ left_cm: number; code: string }[]>`select left_cm, code from rolls where id = ${cut.roll_id} for update`; if (roll!.left_cm < cut.length) throw new Problem(409, `Only ${roll!.left_cm / 100} m are left on roll ${roll!.code}.`); await tx`insert into roll_moves (workspace_id, roll_id, kind, cm, left_after, cut_id, actor) values (${me.workspaceId}, ${cut.roll_id}, 'CUT', ${-cut.length}, 0, ${id}, ${me.name})`; await emit(tx, me.workspaceId, "FABRIC_LOW", { fabricId: cut.fabric_id }); await note(tx, actorOf(me), "CUT", `cut ${cut.length / 100} m of roll ${roll!.code}`, about); }
     if (to === "SEWN") { const items = await tx<{ variant_id: string; quantity: number }[]>`select variant_id, quantity from cut_items where cut_id = ${id} order by variant_id`; await move(tx, actorOf(me), items.map((one) => ({ variantId: one.variant_id, kind: "SEWN" as const, onHand: one.quantity, reserved: 0, cutId: id }))); await note(tx, actorOf(me), "CUT", `put ${items.reduce((sum, one) => sum + one.quantity, 0)} sewn pieces on the shelf`, about); }
     if (to === "CANCELLED") await note(tx, actorOf(me), "CUT", "threw the plan away", about);
     await tx`update cuts set status = ${to}, cut_at = ${to === "CUT" ? tx`now()` : tx`cut_at`}, sewn_at = ${to === "SEWN" ? tx`now()` : tx`sewn_at`} where id = ${id}`; return cut.number;
