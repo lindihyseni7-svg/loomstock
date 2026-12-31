@@ -4,13 +4,14 @@ import { known, fresh } from "../loom/messages";
 import { startSession } from "./auth";
 import { json, sql } from "./db";
 import { fillDrafts } from "./orders";
-import { fabrics, goods, people, tell, variants } from "./story";
+import { goods } from "../loom/goods";
+import { fabrics, people, tell, variants } from "./story";
 
 const hours = 24, ahead = 2, day = 86_400_000, shipping = "2.50";
 /** Many rows with one statement: one JSON text is much faster to send than thousands of values. */
 const from = (rows: object[], shape: string) => sql`from jsonb_to_recordset(${json(rows)}) as r(${sql.unsafe(shape)})`;
 /** What waits in the inbox of a demo. Most of these are the messages from the tests, so nothing here is chosen to look good. */
-const inbox = [["INSTAGRAM", "arta.shembull", known[0]!.text, 0.1], ["WHATSAPP", "+383 44 000 921", "Hej, e dua fustanin vera teget. Gjoksin e kam 94 dhe belin 76, cila madhesi me shkon?", 0.3], ["INSTAGRAM", "clara.sample", known[12]!.text, 0.5], ["VIBER", "Dren Demo", known[17]!.text, 0.8], ["INSTAGRAM", "sample_buyer", known[25]!.text, 1.2], ["FACEBOOK", "Anna Muster", known[10]!.text, 1.7], ["INSTAGRAM", "tea.shembull", fresh[2]!.text, 2.4], ["WHATSAPP", "+383 44 000 934", known[2]!.text, 3.1], ["INSTAGRAM", "blerta_prove", known[1]!.text, 4], ["VIBER", "Elira Testi", known[22]!.text, 5.5], ["INSTAGRAM", "test.kunde", known[16]!.text, 7], ["INSTAGRAM", "fjolla.demo", "A mund ta marr nje fustan te zi M?", 9], ["WHATSAPP", "+383 44 000 957", known[21]!.text, 12], ["FACEBOOK", "Kaltrina Provë", known[19]!.text, 15]] as const;
+const inbox = [["INSTAGRAM", "arta.shembull", known[0]!.text, 0.1], ["WHATSAPP", "+383 44 000 921", "Hej, e dua fustanin vera teget. Gjoksin e kam 94 dhe belin 76, cila madhesi me shkon?", 0.3], ["INSTAGRAM", "rina.demo", known[12]!.text, 0.5], ["VIBER", "Dren Demo", known[17]!.text, 0.8], ["INSTAGRAM", "sample_buyer", known[25]!.text, 1.2], ["FACEBOOK", "Anna Muster", known[10]!.text, 1.7], ["INSTAGRAM", "tea.shembull", fresh[2]!.text, 2.4], ["WHATSAPP", "+383 44 000 934", known[2]!.text, 3.1], ["INSTAGRAM", "blerta_prove", known[1]!.text, 4], ["VIBER", "Elira Testi", known[22]!.text, 5.5], ["INSTAGRAM", "test.kunde", known[16]!.text, 7], ["INSTAGRAM", "fjolla.demo", "A mund ta marr nje fustan te zi M?", 9], ["WHATSAPP", "+383 44 000 957", known[21]!.text, 12], ["FACEBOOK", "Kaltrina Provë", known[19]!.text, 15]] as const;
 async function fill() {
   const { orders, cuts, moves, statements } = await tell(), start = Date.now(), at = (ago: number) => new Date(start - ago).toISOString(), at_ = (ago: number | null) => (ago === null ? null : at(ago));
   await sql.begin(async (tx) => {
