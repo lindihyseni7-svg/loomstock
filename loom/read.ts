@@ -30,6 +30,8 @@ export function alike(word: string, wanted: string) {
   if (wanted.length >= 4 && word.startsWith(wanted) && endings.test(word.slice(wanted.length))) return 0.95;
   // fustan – fustani, këmishë – këmisha: the last letter changes too.
   if (wanted.length >= 5 && word.length >= 5 && word.length <= wanted.length + 3) { const stem = wanted.slice(0, -1); if (word.startsWith(stem) && (word.length === stem.length || endings.test(word.slice(stem.length)))) return 0.93; }
+  // Nora – Norën, Norës.
+  if (wanted.length === 4 && wanted.endsWith("a") && word.startsWith(wanted.slice(0, -1)) && /^(en|es)$/.test(word.slice(3))) return 0.92;
   const most = wanted.length >= 8 ? 2 : wanted.length >= 5 ? 1 : 0;
   if (most === 0) return 0;
   const count = distance(word, wanted, most); return count <= most ? 0.9 - count * 0.08 : 0;
@@ -105,6 +107,8 @@ export function read(message: string, known: Known[]): Reading {
       seen.push({ kind: "COLOR", value: isBlue && isDark ? "navy" : isBlue && isLight ? "sky" : color.id, at, end: at }); } continue; }
     const letters = sizeWords[word] ?? (letterSizes.includes(word.toUpperCase()) ? word.toUpperCase() : null), isUpper = list[at]!.text === list[at]!.text.toUpperCase();
     if (letters && (isMarked || isUpper || word.length > 1 || (word !== "s" && ["ne", "në", "in", "size", "dhe", "and", "und"].includes(before ?? "")) || (word !== "s" && (at === list.length - 1 || list[at + 1]!.isNew))) && !/^\d+$/.test(before === undefined || !/^m$/.test(word) || isUpper ? "" : before)) { used.add(at); if (before && sizeMarks.has(before)) used.add(at - 1); seen.push({ kind: "SIZE", value: letters, at, end: at }); continue; }
+    // "40 fustana" are forty dresses, "Teo 40" is a size.
+    if (/^\d{2}$/.test(word) && !isMarked && next && !list[at + 1]!.isNew && known.some((one) => one.words.some((name) => alike(next, plain(name)) > 0))) { used.add(at); seen.push({ kind: "QUANTITY", value: String(Number(word)), at, end: at }); continue; }
     if (/^\d{2}$/.test(word) && (sizes.has(word) || isMarked) && !(next && pieceWords.has(next) && !sizes.has(word))) { used.add(at); if (before && sizeMarks.has(before)) used.add(at - 1); seen.push({ kind: "SIZE", value: word, at, end: at }); continue; }
     const times = /^(?:x(\d{1,2})|(\d{1,2})x)$/.exec(word), count = times ? Number(times[1] ?? times[2]) : /^\d{1,2}$/.test(word) ? Number(word) : numbers[word];
     if (count && count < 100 && (times || (next && pieceWords.has(next)) || (before === "x") || (next !== undefined && !/^(euro|eur|dite|days|tage|muaj|ore|vjec|cm|kg)$/.test(next) && list[at + 1]!.text !== "m" && (count > 1 || /^\d$/.test(word) || letterSizes.includes(next.toUpperCase()) || colors.some(({ words }) => words.includes(next))) && !list[at + 1]!.isNew))) { used.add(at); const isPiece = Boolean(next && pieceWords.has(next)); if (isPiece) used.add(at + 1); seen.push({ kind: "QUANTITY", value: String(count), at, end: isPiece ? at + 1 : at }); }
