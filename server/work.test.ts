@@ -87,8 +87,8 @@ test("files hold what is asked for, and no formulas", async () => {
 test("the demo is a shop with a history that adds up", async () => {
   await startDemo(); me = (await auth.whoIs())!; expect(me).toMatchObject({ isDemo: true, role: "ADMIN" }); await right(); const proof = await stock.proof(me.workspaceId); expect(proof.moves).toBeGreaterThan(900);
   const now = await lists.today(me); expect(now.messages).toBe(14); expect(now.drafts).toBe(4); expect(now.toPack).toBeGreaterThan(3); expect(Number(now.openMoney)).toBeGreaterThan(300);
-  const list = await inbox.listMessages(me, new URLSearchParams());
-  const report = await lists.report(me); expect(report.products.find(({ name }) => name.startsWith("Vera"))).toMatchObject({ fit: "SMALL" }); expect(report.fabric.saved).toBeGreaterThan(500); console.log(now, report.fabric, report.products.map((one) => `${one.name} ${one.pieces} ${one.back} ${one.fit}`), report.weeks.map((one) => one.orders).join(" "), report.reasons);
+  const { rows } = await inbox.listMessages(me, new URLSearchParams()); expect(rows.filter(({ state }) => state === "READY").length).toBeGreaterThan(2); expect(rows.filter(({ state }) => state === "OTHER")).toHaveLength(2);
+  const report = await lists.report(me); expect(report.products.find(({ name }) => name.startsWith("Vera"))).toMatchObject({ fit: "SMALL" }); expect(report.fabric.saved).toBeGreaterThan(500);
   const wrong = await bank.settle(me, { name: "example.csv", bytes: new TextEncoder().encode(await exampleList(me)) }, false); expect(wrong.troubles).toEqual([]); expect(new Set(wrong.checked.map(({ verdict }) => verdict))).toEqual(new Set(["RIGHT", "WRONG_AMOUNT", "RETURNED", "UNKNOWN", "TWICE"]));
   await sql`update workspaces set expires_at = now() - interval '1 second' where id = ${me.workspaceId}`; await sweep(); expect(await auth.whoIs()).toBeNull();
 }, 40_000);
