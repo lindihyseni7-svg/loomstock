@@ -31,12 +31,15 @@ function pack(order: number[], pieces: Piece[], shapes: Map<string, [Shape, Shap
     const { shape: name } = pieces[index]!, both = shapes.get(name)!; let best: { x: number; y: number; turn: number } | null = null;
     for (const [turn, shape] of both.entries()) {
       if (turn === 1 && shape === both[0]) continue;
+      let stuck = 0;
       // What didn't fit higher up a moment ago doesn't fit there now either.
       search: for (let y = from.get(`${name}${turn}`) ?? 0; !best || y + shape.height < best.y + both[best.turn]!.height; y++) {
         if (y + shape.height > limit) break;
         for (let x = 0; x + shape.width <= fabric; x++) {
           const rows = shape.shifts[x & 31]!, start = x >> 5; let isFree = true;
-          for (let row = shape.height - 1; row >= 0 && isFree; row--) { const at = (y + row) * across + start, own = row * shape.words; for (let word = 0; word < shape.words; word++) if (sheet[at + word]! & rows[own + word]!) { isFree = false; break; } }
+          // What was in the way one centimetre before is most likely still in the way.
+          { const at = (y + stuck) * across + start, own = stuck * shape.words; let isStuck = false; for (let word = 0; word < shape.words; word++) if (sheet[at + word]! & rows[own + word]!) { isStuck = true; break; } if (isStuck) continue; }
+          for (let row = shape.height - 1; row >= 0 && isFree; row--) { const at = (y + row) * across + start, own = row * shape.words; for (let word = 0; word < shape.words; word++) if (sheet[at + word]! & rows[own + word]!) { isFree = false; stuck = row; break; } }
           if (isFree) { from.set(`${name}${turn}`, y); best = { x, y, turn }; break search; }
         }
       }

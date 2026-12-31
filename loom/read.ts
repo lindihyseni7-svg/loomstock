@@ -79,7 +79,7 @@ export function read(message: string, known: Known[]): Reading {
   let phone: string | null = null;
   for (const match of message.matchAll(phonePattern)) { const digits = match[0].replace(/[^\d+]/g, "").replace(/^00/, "+"); if (digits.length < 8 || digits.length > 15 || !/^[+0]/.test(digits)) continue; phone = digits.startsWith("0") && /^04[3-9]\d{6}$/.test(digits) ? `+383${digits.slice(1)}` : digits; mark("PHONE", match.index, match.index + match[0].length, phone); cover(match.index, match.index + match[0].length); break; }
 
-  const body: Body = {}, even = list.map((token) => token.plain); let text = "", places: number[] = [];
+  const body: Body = {}, even = list.map((token) => token.plain); let text = ""; const places: number[] = [];
   list.forEach((token, index) => { places.push(text.length); text += (index > 0 && token.isNew ? " , " : " "); places[index] = text.length; text += even[index]!; });
   for (const [part, pattern] of bodyWords) { const match = pattern.exec(text), value = Number(match?.[1]); if (!match || (part === "height" ? value < 140 || value > 205 : value < 50 || value > 160)) continue; body[part] = value; const at = places.findIndex((place) => place === match.index + match[0].length - match[1]!.length); if (at >= 0) { used.add(at); mark("BODY", list[at]!.from, list[at]!.to, `${part} ${value} cm`); } for (let index = 0; index < list.length; index++) if (places[index]! >= match.index && places[index]! < match.index + match[0].length) used.add(index); }
 
