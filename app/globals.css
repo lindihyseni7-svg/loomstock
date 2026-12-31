@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
+
+@theme {
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --color-ink: #2b0f22; --color-soft: #74526a; --color-line: #f1d5e0; --color-edge: #a3758d; --color-ground: #fdeff4; --color-paper: #ffffff;
+  --color-rose: #d6195e; --color-rose-deep: #a80f47; --color-rose-pale: #ffd9e4; --color-teal: #006d65; --color-mint: #00a693; --color-teal-deep: #00514b; --color-teal-pale: #d3efe9;
+  --color-straw: #ffc145; --color-straw-pale: #fff0cf; --color-straw-ink: #7a4b00; --color-red: #b0221a; --color-red-pale: #fde4e0;
+  --radius-md: 10px; --radius-lg: 18px; --shadow-high: 0 24px 60px -16px rgb(43 15 34 / .4);
+}
+@layer base {
+  html { color-scheme: light; scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  body { background: var(--color-ground); color: var(--color-ink); font-size: 15.5px; line-height: 1.45; font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, select, summary { cursor: pointer; } button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; }
+  ::selection { background: var(--color-straw); color: var(--color-ink); }
+  dialog { margin: auto; color: inherit; } dialog::backdrop { background: rgb(43 15 34 / .55); }
+}
+@utility big { font-weight: 700; letter-spacing: -.03em; line-height: 1.02; }
+@utility head { font-weight: 700; letter-spacing: -.015em; }
+@utility num { font-variant-numeric: tabular-nums; }
+@utility field { width: 100%; min-height: 42px; border: 1.5px solid var(--color-edge); border-radius: 10px; background: var(--color-paper); color: var(--color-ink); padding: 7px 12px; font-size: 15.5px; &::placeholder { color: #80637a; } &[aria-invalid="true"] { border-color: var(--color-red); } &:disabled { background: var(--color-ground); } }
+@utility wrap { width: min(100% - 32px, 1240px); margin-inline: auto; }
+/* The zigzag of pinking shears, so the cloth doesn't fray. */
+@utility pinked { mask: linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from 315deg at 50% 7px, #000 90deg, #0000 0) bottom / 14px 7.5px repeat-x; }
+@utility pinked-right { mask: linear-gradient(#000 0 0) left / calc(100% - 6px) 100% no-repeat, conic-gradient(from 225deg at 6px 50%, #000 90deg, #0000 0) right / 6.5px 12px repeat-y; }
+@utility pinked-all { mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 10px 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 51% repeat-x; }
+/* Two threads that cross: the light squares are where both are light. */
+@utility gingham { background-image: linear-gradient(90deg, var(--weave, rgb(255 255 255 / .22)) 50%, transparent 50%), linear-gradient(var(--weave, rgb(255 255 255 / .22)) 50%, transparent 50%); background-size: var(--check, 28px) var(--check, 28px); }
+@utility twill { background-image: repeating-linear-gradient(135deg, var(--weave, rgb(255 255 255 / .16)) 0 1.5px, transparent 1.5px 4px); }
+@utility stitch { border-style: dashed; border-width: 2px; }
+/* A word that was understood, sewn under with the thread of its order line. */
+@utility sewn { padding-bottom: 3px; background: repeating-linear-gradient(90deg, var(--thread) 0 6px, transparent 6px 9px) 0 100% / 100% 3px no-repeat; box-decoration-break: clone; }
+@keyframes rise { from { opacity: 0; translate: 0 8px; } }
+@keyframes pulse-soft { 50% { opacity: .5; } }
+@keyframes sew { from { background-size: 0 3px; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; } }
+@media print { @page { margin: 10mm; } body { background: #fff; } .no-print { display: none !important; } }
