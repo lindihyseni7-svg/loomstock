@@ -28,7 +28,7 @@ function Bubble({ one, isMine }: { one: Said; isMine: boolean }) {
     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 px-1 text-[12.5px] text-soft"><span>{time(one.at).split(", ")[1]}</span>{!isCustomer && <><span>{who}</span><Ticks one={one} /></>}{one.by === "AGENT" && one.why.length > 0 && <details className="group"><summary className="font-semibold underline decoration-edge decoration-dashed underline-offset-3 marker:content-none">Why this?</summary><div className="mt-1 max-w-sm rounded-md border border-line bg-paper px-3 py-2 text-[13.5px] text-ink"><b className="font-semibold">The customer {intents[one.intent as Intent] ?? "wrote"}</b><ul className="mt-1 list-disc pl-4">{one.why.map((line) => <li key={line}>{line}</li>)}</ul></div></details>}</div>
   </li>;
 }
-function Conversation({ chat }: { chat: ChatDetail }) {
+export function Conversation({ chat }: { chat: ChatDetail }) {
   const client = useQueryClient(), toast = useToast(), canEdit = useCanEdit(), [as, setAs] = useState<"CUSTOMER" | "SHOP">(chat.isTest ? "CUSTOMER" : "SHOP"), [text, setText] = useState(""), end = useRef<HTMLDivElement>(null), many = chat.said.length;
   useEffect(() => { const list = end.current; list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" }); }, [many, chat.isThinking]);
   const send = useMutation({ mutationFn: (message: string) => call<ChatDetail>("POST", `chats/${chat.id}/${as === "CUSTOMER" ? "customer" : "say"}`, { text: message }), onSuccess: (next) => { client.setQueryData(["chats", "one", chat.id], next); void client.invalidateQueries(again); setText(""); }, onError: (error) => toast(error.message, true) });

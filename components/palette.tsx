@@ -7,7 +7,7 @@ import { useDeferredValue, useEffect, useRef, useState } from "react";
 import type { Found } from "@/server/search";
 import { get } from "./api";
 import { statusTitle } from "./format";
-import { pages, useCanEdit } from "./shell";
+import { pages, useCanEdit, useMe } from "./shell";
 import { cx } from "./ui";
 
 type Line = { key: string; title: string; note?: string; Icon: LucideIcon; go: () => void };
@@ -19,13 +19,13 @@ export function Palette() {
   return isOpen ? <Sheet onClose={() => setOpen(false)} /> : null;
 }
 function Sheet({ onClose }: { onClose: () => void }) {
-  const router = useRouter(), canEdit = useCanEdit(), dialog = useRef<HTMLDialogElement>(null), [text, setText] = useState(""), [at, setAt] = useState(0), q = useDeferredValue(text.trim()), found = useQuery({ queryKey: ["search", q], queryFn: () => get<Found>(`search?${new URLSearchParams({ q })}`), enabled: q.length > 1, placeholderData: (old) => old }).data;
+  const router = useRouter(), canEdit = useCanEdit(), { isDemo } = useMe(), dialog = useRef<HTMLDialogElement>(null), [text, setText] = useState(""), [at, setAt] = useState(0), q = useDeferredValue(text.trim()), found = useQuery({ queryKey: ["search", q], queryFn: () => get<Found>(`search?${new URLSearchParams({ q })}`), enabled: q.length > 1, placeholderData: (old) => old }).data;
   useEffect(() => { const element = dialog.current; if (element && !element.open) element.showModal(); }, []);
   const to = (href: string) => () => { onClose(); router.push(href); }, has = (title: string) => plain(title).includes(plain(q));
   const lines: Line[] = [
     ...(q.length > 1 && found ? [...found.orders.map((one): Line => ({ key: one.id, title: `Order ${one.number}, ${one.name}`, note: statusTitle[one.status], Icon: ClipboardList, go: to(`/app/orders/${one.id}`) })), ...found.products.map((one): Line => ({ key: one.id, title: one.name, note: `${one.free} free`, Icon: Shirt, go: to(`/app/products/${one.id}`) })), ...found.chats.map((one): Line => ({ key: one.id, title: one.name || one.contact, note: "Chat", Icon: Bot, go: to(`/app/chats?chat=${one.id}`) })), ...found.customers.map((one): Line => ({ key: one.id, title: one.name, note: one.city || "Customer", Icon: User, go: to(`/app/customers?q=${encodeURIComponent(one.name)}`) })), ...found.flows.map((one): Line => ({ key: one.id, title: one.name, note: "Workflow", Icon: Workflow, go: to(`/app/flows/${one.id}`) }))] : []),
     ...pages.filter(([, name]) => has(name)).map(([href, name, Icon]): Line => ({ key: href, title: name, note: "Page", Icon, go: to(href) })),
-    ...(canEdit ? ([["Write an order by hand", "/app/orders/new"], ["Add a piece of clothing", "/app/products/new"], ["Try the agent as a customer", "/app/chats?try"]] as const).filter(([title]) => has(title)).map(([title, href]): Line => ({ key: href, title, note: "Do it", Icon: Plus, go: to(href) })) : []),
+    ...(canEdit ? ([["Write an order by hand", "/app/orders/new"], ["Add a piece of clothing", "/app/products/new"], ["Try the agent as a customer", "/app/chats?try"], ...(isDemo ? [["Follow one order through four programs", "/app/live"]] as const : [])] as const).filter(([title]) => has(title)).map(([title, href]): Line => ({ key: href, title, note: "Do it", Icon: Plus, go: to(href) })) : []),
     ...(has("Show me around") ? [{ key: "guide", title: "Show me around", note: "Guide", Icon: Compass, go: () => { onClose(); dispatchEvent(new Event("guide")); } }] : []),
   ], now = Math.min(at, lines.length - 1);
   return <dialog ref={dialog} aria-label="Search everything" onClose={onClose} onMouseDown={(event) => { if (event.target === dialog.current) dialog.current?.close(); }} className="mt-[12dvh] w-[calc(100%-24px)] max-w-xl rounded-lg bg-paper p-0 shadow-high">
