@@ -2,6 +2,10 @@
 
 **They write in the chat. You sew.** LoomStock is for textile shops that sell on Instagram, WhatsApp and Viber. Its agent answers customers on WhatsApp, turns the chat into an order, and the cutting table says what to cut from which roll of fabric.
 
+<a href="https://loomstock.onrender.com"><img src="docs/live.svg" alt="Open the live site" width="330"></a>
+
+*The free server sleeps when nobody uses it, so the first page can need up to a minute to load. After that it is fast. The demo needs no account.*
+
 ![The start page: a message in Albanian is read, and the answer is written](docs/start.webp)
 
 The field on the start page is the real reader, running in your browser. Further down you can lay dresses on fabric with the real cutting engine and talk to the real agent.
