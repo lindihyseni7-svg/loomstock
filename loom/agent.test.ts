@@ -27,6 +27,12 @@ test.each<[string, string[], string[]]>([
   ["one more at the very end", ["sa kushton fundi lea", "e zeze M e dua", "Ana Testi, Peja, rruga Test 1", "prit", "e di qka ma bon me qit edhe ni nora krem M", "po"], ["1 lea-black-M", "1 nora-cream-M", "Ana Testi, +38344111222, Peja, rruga Test 1"]],
 ])("places the order: %s", (_, messages, wanted) => expect(talk(messages).placed).toEqual(wanted));
 
+test.each(["dua te flas me nje person", "a mund te flas me dike", "Ich möchte eine Person sprechen", "can I talk to a real person?", "jeni njerez apo robot, dua person"])("calls a person: %s", (text) => expect(talk([text]).turn.action?.kind).toBe("PERSON"));
+test("a photo and an order in one message", () => {
+  const { turn, all } = talk(["Dua fustanin Luna te zi, gjoksin 94, belin 76, a keni foto?"]);
+  expect(turn.says[0]!.photoId).toBe("photo"); expect(turn.state.items).toMatchObject([{ product: "luna", color: "black", size: "M" }]); expect(all.at(-1)).toContain("adres");
+  expect(talk(["dua nje foto te Luna te zeze"]).turn.state.items).toEqual([]);
+});
 test("says what is true, and nothing else", () => {
   expect(talk(["Hej, sa kushton Luna?"]).last).toContain("45.00 €"); expect(talk(["Hej, sa kushton Luna?"]).last).not.toMatch(/kuqe: XS, S, M/);
   const sold = talk(["dua luna te kuqe M", "po"]); expect(sold.all[0]).toContain("shitur e gjitha"); expect(sold.turn.action).toEqual({ kind: "TELL", variantId: "luna-red-M" }); expect(talk(["dua luna te kuqe M"], { canTell: false }).last).not.toContain("t’ju shkruajmë");
