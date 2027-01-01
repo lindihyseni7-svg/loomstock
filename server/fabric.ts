@@ -57,7 +57,7 @@ export function checkLayout(parts: ReturnType<typeof piecesOf>[number]["points"]
 const steps = { CUT: "PLANNED", SEWN: "CUT", CANCELLED: "PLANNED" } as const;
 export async function changeCut(me: Me, id: string, to: keyof typeof steps) {
   const number = await sql.begin(async (tx: Tx) => {
-    const [cut] = await tx<{ number: number; status: string; roll_id: string; length: number }[]>`select number, status, roll_id, length from cuts where id = ${id} and workspace_id = ${me.workspaceId} for update`; if (!cut) throw notFound();
+    const [cut] = await tx<{ number: number; status: string; fabric_id: string; roll_id: string; length: number }[]>`select number, status, fabric_id, roll_id, length from cuts where id = ${id} and workspace_id = ${me.workspaceId} for update`; if (!cut) throw notFound();
     if (cut.status !== steps[to]) throw new Problem(409, `Cut ${cut.number} is ${cut.status.toLowerCase()} already.`);
     const about = { cutId: id };
     if (to === "CUT") { const [roll] = await tx<{ left_cm: number; code: string }[]>`select left_cm, code from rolls where id = ${cut.roll_id} for update`; if (roll!.left_cm < cut.length) throw new Problem(409, `Only ${roll!.left_cm / 100} m are left on roll ${roll!.code}.`); await tx`insert into roll_moves (workspace_id, roll_id, kind, cm, left_after, cut_id, actor) values (${me.workspaceId}, ${cut.roll_id}, 'CUT', ${-cut.length}, 0, ${id}, ${me.name})`; await emit(tx, me.workspaceId, "FABRIC_LOW", { fabricId: cut.fabric_id }); await note(tx, actorOf(me), "CUT", `cut ${cut.length / 100} m of roll ${roll!.code}`, about); }

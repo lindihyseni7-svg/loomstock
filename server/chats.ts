@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { afterOrder, answer, fresh, speak, yesOrNo, type Earlier, type Lesson, type Shop, type State } from "../loom/agent";
 import { care as cares, type Care } from "../loom/texts";
 
@@ -34,7 +35,7 @@ async function worldOf(chat: Chat): Promise<{ world: Shop; me: Me; rules: Rules 
   return { me, rules, world: { goods: goods.map((one) => { const page = pages.find(({ id }) => id === one.id)!; return { ...one, about: page.notes, made: { sq: made(page, "sq"), en: made(page, "en"), de: made(page, "de") } }; }), lessons: [...lessons], shipping: workspace!.shipping, name: workspace!.name, soldOut: rules.soldOut, most: rules.most, days: rules.days || null, orders: [...orders], canTell: back!.has } };
 }
 /** A chat begins with what is known from earlier orders, so nobody has to write the address twice. */
-async function openChat(tx: Tx | typeof sql, workspaceId: string, contact: string, name: string, isTest: boolean) {
+export async function openChat(tx: Tx | typeof sql, workspaceId: string, contact: string, name: string, isTest: boolean) {
   const [known] = await tx<{ name: string; city: string; street: string }[]>`select name, city, street from customers where workspace_id = ${workspaceId} and phone = ${contact}`, state: State = { ...fresh(contact), name: known?.name ?? null, city: known?.city || null, street: known?.street || null };
   const [chat] = await tx<{ id: string }[]>`insert into chats (workspace_id, contact, name, is_test, state) values (${workspaceId}, ${contact}, ${name.slice(0, 120) || known?.name || ""}, ${isTest}, ${json(state)}) on conflict (workspace_id, contact) do update set name = case when excluded.name = '' then chats.name else excluded.name end returning id`; return chat!.id;
 }
@@ -54,7 +55,10 @@ export async function receive(input: Heard) {
 }
 type More = { who?: string; photoId?: string | null; intent?: string | null; why?: string[]; template?: object | null };
 export async function put(tx: Tx | typeof sql, chat: { id: string; workspace_id: string }, by: "AGENT" | "PERSON" | "FLOW", text: string, more: More = {}) { await tx`insert into said (workspace_id, chat_id, by, who, text, photo_id, intent, why, template) values (${chat.workspace_id}, ${chat.id}, ${by}, ${more.who ?? ""}, ${text}, ${more.photoId ?? null}, ${more.intent ?? null}, ${more.why ?? []}, ${more.template ? json(more.template) : null})`; await tx`update chats set last_at = now() where id = ${chat.id}`; }
-export async function callPerson(tx: Tx | typeof sql, chat: { id: string; workspace_id: string }, reason: string) { await tx`update chats set mode = 'PERSON', reason = ${reason.slice(0, 200)}, is_unread = true where id = ${chat.id}`; await emit(tx, chat.workspace_id, "CHAT_PERSON", { chatId: chat.id, reason: reason.slice(0, 200) }); }
+export async function callPerson(tx: Tx | typeof sql, chat: { id: string; workspace_id: string }, reason: string) {
+  // Somebody who was called already isn't called again. Otherwise a workflow could call itself for ever.
+  const [before] = await tx<{ mode: string }[]>`select mode from chats where id = ${chat.id} for update`; await tx`update chats set mode = 'PERSON', reason = ${reason.slice(0, 200)}, is_unread = true where id = ${chat.id}`; if (before?.mode === "AGENT") await emit(tx, chat.workspace_id, "CHAT_PERSON", { chatId: chat.id, reason: reason.slice(0, 200) });
+}
 
 /** Answers one chat. Two workers can't take the same one, and what was already done isn't done again. */
 async function think(chat: Chat) {
@@ -88,6 +92,12 @@ async function think(chat: Chat) {
     if (wants) await callPerson(tx, chat, wants); else if (!orderId && turn.state.items.length > 0 && turn.state.asked && turn.state.asked !== "TELL") await emit(tx, chat.workspace_id, "CHAT_LEFT", { chatId: chat.id });
     await done(tx);
   });
+}
+/** Lets a made-up customer talk to the real agent, for the demo. Nothing of it is written by hand. */
+export async function talk(workspaceId: string, contact: string, name: string, messages: string[], minutes: number) {
+  let id: string | null = null;
+  for (const text of messages) { id = await receive({ workspaceId, contact, name, text, isTest: true }); const [chat] = await sql<Chat[]>`update chats set claimed_until = now() + interval '40 seconds' where id = ${id} returning id, workspace_id, contact, name, is_test, mode, state, last_in_at`; await think(chat!); }
+  const ago = `${minutes} minutes`; await sql`update said set at = at - ${ago}::interval, state = 'READ' where chat_id = ${id}`; await sql`update chats set last_at = last_at - ${ago}::interval, last_in_at = last_in_at - ${ago}::interval where id = ${id}`;
 }
 /** Takes every chat whose time has come. */
 export async function answerChats() {
@@ -144,6 +154,6 @@ export async function startTest(me: Me, isKnown: boolean) {
   const [someone] = isKnown ? await sql<{ phone: string; name: string }[]>`select c.phone, c.name from customers c join orders o on o.customer_id = c.id where c.workspace_id = ${me.workspaceId} and o.status in ('SENT', 'CONFIRMED') and not exists (select 1 from chats where workspace_id = ${me.workspaceId} and contact = c.phone) order by o.created_at desc limit 1` : [];
   const [{ count } = { count: 0 }] = await sql<{ count: number }[]>`select count(*)::int as count from chats where workspace_id = ${me.workspaceId} and is_test`; if (count >= 40) throw new Problem(409, "Forty test chats are enough. Use one of them.");
   // Numbers beginning with +999 belong to no country, so a test can never reach a real person.
-  return { id: await openChat(sql, me.workspaceId, me.isDemo && someone ? someone.phone : `+999${Date.now().toString().slice(-9)}`, me.isDemo && someone ? someone.name : `Test phone ${count + 1}`, true) };
+  return { id: await openChat(sql, me.workspaceId, me.isDemo && someone ? someone.phone : `+999${randomInt(100_000_000, 1_000_000_000)}`, me.isDemo && someone ? someone.name : `Test phone ${count + 1}`, true) };
 }
 export async function writeAsCustomer(me: Me, id: string, text: string) { const chat = await own(me, id); if (!chat.is_test) throw new Problem(409, "Only a test chat can be written by the shop itself."); await receive({ workspaceId: me.workspaceId, contact: chat.contact, name: "", text, isTest: true }); return getChat(me, id); }
