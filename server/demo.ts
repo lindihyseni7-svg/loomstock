@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { money, cents, sum } from "../loom/money";
 import { known, fresh } from "../loom/messages";
 import { startSession } from "./auth";
@@ -19,11 +21,12 @@ const lessons = [
   [["dhurate", "gift", "geschenk"], "Po, e paketojmë si dhuratë pa pagesë. Vetëm na shkruani kartelën.", "Yes, we wrap it as a gift for free. Just tell us what the card should say.", "Ja, wir verpacken es kostenlos als Geschenk. Schreiben Sie uns einfach den Text für die Karte."],
 ] as const;
 async function fill() {
-  const { orders, cuts, moves, statements } = await tell(), start = Date.now(), at = (ago: number) => new Date(start - ago).toISOString(), at_ = (ago: number | null) => (ago === null ? null : at(ago));
+  const { orders, cuts, moves, statements } = await tell(), start = Date.now(), at = (ago: number) => new Date(start - ago).toISOString(), at_ = (ago: number | null) => (ago === null ? null : at(ago)), pictures = await Promise.all(goods.map((one) => readFile(join(process.cwd(), "public", "goods", `${one.id}.webp`))));
   const id = await sql.begin(async (tx) => {
     const [workspace] = await tx<{ id: string }[]>`insert into workspaces (name, signature, shipping, is_demo, is_waiting, expires_at, next_order, next_cut) values ('Example Atelier', 'Example Atelier', ${shipping}, true, true, now() + interval '7 days', ${101 + orders.length}, ${1 + cuts.length}) returning id`, id = workspace!.id, mark = randomUUID();
     const [, helper] = await tx<{ id: string; name: string }[]>`insert into users ${tx([["You", "ADMIN"], ["Liri (example)", "STAFF"], ["Dren (example)", "VIEWER"]].map(([name, role], index) => ({ workspace_id: id, name: name!, role: role as "ADMIN", email: `${index}-${mark}@demo.invalid` })))} returning id, name`;
     const own = { workspace_id: id, created_at: at(92 * day) }, cloth = fabrics.map((one) => ({ ...own, id: randomUUID(), name: one.name, color: one.color, hex: one.hex, width: one.width, composition: one.composition, price: one.price })), items = goods.map((one) => ({ ...own, id: randomUUID(), name: one.name, pattern: one.pattern, price: one.price, sizes: one.sizes, words: one.words, notes: json(one.notes), care: one.care })), things = variants.map((one, index) => ({ ...own, created_at: at(92 * day - index), id: randomUUID(), product_id: items[one.product]!.id, fabric_id: cloth[one.fabric]!.id, color: one.color, size: one.size, sku: one.sku, minimum: goods[one.product]!.often >= 6 ? 2 : 1 })), who = people.map((one) => ({ ...own, id: randomUUID(), ...one }));
+    const photos = pictures.map((bytes) => ({ id: randomUUID(), workspace_id: id, type: "image/webp", bytes })); if (photos.length > 0) await tx`insert into photos ${tx(photos)}`; items.forEach((one, index) => Object.assign(one, { photo_id: photos[index]?.id ?? null }));
     await tx`insert into fabrics ${tx(cloth)}`; await tx`insert into products ${tx(items)}`; await tx`insert into variants ${tx(things)}`; await tx`insert into customers ${tx(who)}`;
     const lists = statements.map((ago, index) => { const paid = orders.filter((one) => one.settled === index); return { id: randomUUID(), ago, paid }; }), totalOf = (one: (typeof orders)[number]) => sum([...one.items.map(({ variant, quantity }) => ({ quantity, price: goods[variants[variant]!.product]!.price })), { quantity: 1, price: shipping }]), short = orders.findIndex((one) => one.settled === statements.length - 2);
     const settledOf = (index: number) => { const total = totalOf(orders[index]!); return index === short ? money(cents(total) - 1000n) : total; };
