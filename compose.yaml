@@ -5,6 +5,8 @@ services:
     environment:
       DATABASE_URL: postgres://loomstock:loomstock@db:5432/loomstock
       SITE_URL: http://localhost:5090
+      # Needed only for WhatsApp, at least 16 characters.
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
     depends_on:
       db: { condition: service_healthy }
   db:

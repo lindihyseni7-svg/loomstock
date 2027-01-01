@@ -1,0 +1,111 @@
+{
+  "id": "loomstockexample",
+  "name": "LoomStock: somebody waits for a person",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "loomstock",
+        "options": {}
+      },
+      "id": "loomstock",
+      "name": "LoomStock",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "loomstock"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "event",
+              "leftValue": "={{ $json.body.event }}",
+              "rightValue": "CHAT_PERSON",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a-person-is-needed",
+      "name": "A person is needed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5090/api/chats/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone: $json.body.phone, text: \"Faleminderit! Një person ju përgjigjet sot deri në orën 18.\" }) }}",
+        "options": {}
+      },
+      "id": "write-to-the-customer",
+      "name": "Write to the customer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "loomstockkey",
+          "name": "LoomStock API key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "LoomStock": {
+      "main": [
+        [
+          {
+            "node": "A person is needed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A person is needed": {
+      "main": [
+        [
+          {
+            "node": "Write to the customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
