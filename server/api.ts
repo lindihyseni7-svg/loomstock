@@ -20,6 +20,7 @@ import { openParcels, settle } from "./money";
 import { changeMany, changeOrder, changeStatus, createOrder } from "./orders";
 import { archive, count, savePhoto, saveProduct } from "./products";
 import { addMessage, getMessage, listMessages, setMessage, shop } from "./shop";
+import { search } from "./search";
 import { proof } from "./stock";
 import { connect, disconnect, greet, hear, lineOf } from "./whatsapp";
 import { compares, events, fields, kinds, units, type Graph } from "../loom/flows";
@@ -67,6 +68,7 @@ const channel = z.enum(["INSTAGRAM", "WHATSAPP", "VIBER", "FACEBOOK", "OTHER"]);
 const once = <T>(list: T[], key: (one: T) => string) => new Set(list.map(key)).size === list.length;
 
 on("GET", "today", "VIEWER", none, ({ me }) => today(me));
+on("GET", "search", "VIEWER", none, ({ me, query }) => search(me, query.get("q") ?? ""));
 on("GET", "report", "VIEWER", none, ({ me }) => report(me));
 on("GET", "proof", "VIEWER", none, ({ me }) => proof(me.workspaceId));
 on("GET", "shop", "VIEWER", none, ({ me }) => shop(me.workspaceId));
