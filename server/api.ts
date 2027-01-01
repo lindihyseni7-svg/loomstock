@@ -20,6 +20,8 @@ import { openParcels, settle } from "./money";
 import { changeMany, changeOrder, changeStatus, createOrder } from "./orders";
 import { archive, count, savePhoto, saveProduct } from "./products";
 import { addMessage, getMessage, listMessages, setMessage, shop } from "./shop";
+import { getJourney, invoiceOf, sendOn, stations } from "./journey";
+import { wake } from "./partners";
 import { search } from "./search";
 import { proof } from "./stock";
 import { connect, disconnect, greet, hear, lineOf } from "./whatsapp";
@@ -144,6 +146,11 @@ on("POST", "whatsapp/:id", null, none, async ({ id, request }) => { await hear(i
 
 const block = form({ id: z.string().regex(/^[\w-]{1,40}$/), kind: keysOf(kinds), x: z.number().min(-20_000).max(20_000), y: z.number().min(-20_000).max(20_000), set: form({ event: keysOf(events), hour: whole(23), field: keysOf(fields), compare: keysOf(compares), value: z.string().trim().max(80), amount: z.number().min(0).max(100_000), unit: keysOf(units), stops: z.boolean(), text: spoken, template: z.string().trim().max(100), note: z.string().trim().max(300), url: z.string().trim().max(500) }).partial() });
 const graph = form({ nodes: z.array(block).min(1).max(40), wires: z.array(form({ from: z.string().max(40), out: z.string().max(10), to: z.string().max(40) })).max(80) });
+// One order through four programs, only in the made-up shops.
+on("GET", "journeys/stations", "VIEWER", none, async ({ me }) => { if (me.isDemo) wake(); return stations(); });
+on("GET", "journeys/:id", "VIEWER", none, ({ me, id }) => getJourney(me, id));
+on("POST", "journeys/:id", "STAFF", form({ unplugged: z.enum(["ORDERFLOW", "INVOICEFLOW"]).nullable() }), ({ me, id, input }) => { limit(`journey:${me.workspaceId}`, 30, 3_600_000); return sendOn(me, id, input.unplugged); });
+on("GET", "journeys/:id/invoice", "VIEWER", none, async ({ me, id }) => send(await invoiceOf(me, id), "application/pdf", "invoice.pdf"));
 on("GET", "flows", "VIEWER", none, ({ me }) => listFlows(me));
 on("POST", "flows", "STAFF", form({ name: text(80).optional(), recipe: z.string().max(40).optional() }), ({ me, input }) => addFlow(me, input));
 on("GET", "flows/:id", "VIEWER", none, ({ me, id }) => getFlow(me, id));
