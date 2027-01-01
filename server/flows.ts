@@ -102,9 +102,9 @@ async function perform(run: Run) {
     await sql.begin(async (tx) => { await step(tx, run.id, node.id, result, said); await go(tx, run, node, "next"); }); return;
   }
   if (kind === "HOOK") {
-    const [flow] = await sql<{ secret: string; is_demo: boolean; name: string }[]>`select f.secret, f.name, w.is_demo from flows f join workspaces w on w.id = f.workspace_id where f.id = ${run.flow_id}`; let said = `Told ${new URL(set.url!).hostname}`, result = "DONE";
+    const [flow] = await sql<{ secret: string; is_demo: boolean; name: string; phone: string | null }[]>`select f.secret, f.name, w.is_demo, coalesce((select contact from chats where id = ${run.chat_id}), (select c.phone from orders o join customers c on c.id = o.customer_id where o.id = ${run.order_id})) as phone from flows f join workspaces w on w.id = f.workspace_id where f.id = ${run.flow_id}`; let said = `Told ${new URL(set.url!).hostname}`, result = "DONE";
     if (flow!.is_demo) { said = "A demo doesn’t send anything to other servers"; result = "SKIPPED"; }
-    else try { await post(set.url!, flow!.secret, `${run.id}:${node.id}`, { event, workflow: flow!.name, run: run.id, orderId: run.order_id, chatId: run.chat_id, facts: run.facts, at: new Date().toISOString() }); }
+    else try { await post(set.url!, flow!.secret, `${run.id}:${node.id}`, { event, workflow: flow!.name, run: run.id, orderId: run.order_id, chatId: run.chat_id, phone: flow!.phone, facts: run.facts, at: new Date().toISOString() }); }
     catch (error) { const text = error instanceof Problem ? error.message : "It couldn’t be sent."; if (run.tries < 3 && !(error instanceof Problem && error.status === 422)) { await sql`update runs set tries = tries + 1, claimed_until = null, due_at = now() + ${`${10 * 6 ** run.tries} seconds`}::interval where id = ${run.id}`; await step(sql, run.id, node.id, "AGAIN", text); return; } said = text; result = "FAILED"; }
     await sql.begin(async (tx) => { await step(tx, run.id, node.id, result, said); await go(tx, run, node, "next"); }); return;
   }
