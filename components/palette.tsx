@@ -15,7 +15,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
 /** One field that finds everything: pages, orders, people, clothes, chats and workflows. Ctrl+K opens it. */
 export function Palette() {
   const [isOpen, setOpen] = useState(false);
-  useEffect(() => { const show = () => setOpen(true), key = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setOpen((now) => !now); } }; addEventListener("search", show); addEventListener("keydown", key); return () => { removeEventListener("search", show); removeEventListener("keydown", key); }; }, []);
+  useEffect(() => { const show = () => setOpen(true), key = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setOpen((now) => !now); } }; addEventListener("open-search", show); addEventListener("keydown", key); return () => { removeEventListener("open-search", show); removeEventListener("keydown", key); }; }, []);
   return isOpen ? <Sheet onClose={() => setOpen(false)} /> : null;
 }
 function Sheet({ onClose }: { onClose: () => void }) {
