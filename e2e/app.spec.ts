@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-test.beforeEach(({ page }) => { page.on("pageerror", (error) => { throw error; }); });
+test.beforeEach(async ({ page }) => { page.on("pageerror", (error) => { throw error; }); await page.addInitScript(() => localStorage.setItem("loomstock-guide", "seen")); });
 async function demo(page: Page) { await page.goto("/"); await page.getByRole("button", { name: "Open the demo shop" }).first().click(); await expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible({ timeout: 20_000 }); }
 const read = async <T>(page: Page, path: string) => (await (await page.request.get(`/api/${path}`)).json()) as T;
 type Product = { id: string; name: string; variants: { color: string; size: string; onHand: number; reserved: number }[] };
