@@ -6,6 +6,16 @@
 
 The field on the start page is the real reader, running in your browser. Further down you can lay dresses on fabric with the real cutting engine and talk to the real agent.
 
+## One order, four programs
+
+![The phone on the left, and the way of the order through four programs](docs/live.webp)
+
+In the demo you can follow an order live. You write on the phone as a customer. LoomStock takes the order, [OrderFlow](https://github.com/lindihyseni7-svg/orderflow) packs the parcel, [InvoiceFlow](https://github.com/lindihyseni7-svg/invoiceflow) reads the invoice from a PDF, and [TracePulse](https://github.com/lindihyseni7-svg/tracepulse) shows every call. They only talk through their public interfaces, and each one also works alone.
+
+Pull a cable out in the middle: the calls really fail, are tried three times, and the order waits. Plug it in again and it goes on from there. The same order sent twice stays one order.
+
+To try it on your own computer, start the other programs and set `ORDERFLOW_URL`, `INVOICEFLOW_URL` and `TRACEPULSE_URL`. No keys are needed, because each of them has an open demo. A program without an address is left out.
+
 ## What it does
 
 - **Reads messages** in Albanian, English and German, also without ë and ç, with spelling mistakes and dialect. It finds clothes, colour, size, quantity, body measures, name, phone, city and street, and underlines what it understood.
@@ -114,6 +124,7 @@ Then open <http://localhost:5090> and click **Open the demo shop**. The demo is 
 | `DATABASE_URL` | Needed. PostgreSQL |
 | `SITE_URL` | The address of the site, for links in e-mails |
 | `ENCRYPTION_KEY` | Needed only for WhatsApp, at least 16 characters. Locks the keys of Meta in the database |
+| `ORDERFLOW_URL`, `INVOICEFLOW_URL`, `TRACEPULSE_URL` | Optional. The other programs for the live order in the demo |
 | `SMTP_URL`, `MAIL_FROM` | Optional. Without them, the admin sees the links and passes them on |
 
 ## Connect WhatsApp
@@ -185,7 +196,7 @@ All routes stand in [`server/api.ts`](server/api.ts), each with the role that is
 - The worker for chats and workflows runs inside the web server, so on a free server that sleeps, a reminder comes when it wakes up.
 - The sewing patterns are simple shapes from body measures. They are good for planning metres, not for sewing without a pattern maker. There is no seam allowance setting and no pattern matching for stripes or checks.
 - The Shopify file follows the columns that Shopify asks for, but it wasn't tested with a real store. The courier list was tested with example files.
-- One currency (euro), no invoices and no tax.
+- One currency (euro) and no tax. The invoice PDF only exists for the live order in the demo.
 - The request limits live in memory, so they count per server.
 
 ## Licence

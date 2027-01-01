@@ -42,3 +42,9 @@ test("search, guide and the new pages", async ({ page }) => {
     expect.soft(violations.map(({ id, nodes }) => `${name} ${width}: ${id} ${nodes[0]?.html}`)).toEqual([]); expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${name} is wider than ${width}`).toBeLessThanOrEqual(0);
   }
 });
+
+test("one order goes its way, also when the other programs aren’t connected", async ({ page }) => {
+  test.setTimeout(90_000); await page.goto("/"); await page.getByRole("button", { name: "Start an order" }).click(); await expect(page.getByRole("heading", { name: "One order, four programs" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Write it for me" }).click(); await expect(page.getByText("everything is reserved.")).toBeVisible({ timeout: 40_000 }); await expect(page.getByText("It is done")).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByLabel("Messages of this chat").getByText(/is on its way/)).toBeVisible({ timeout: 15_000 }); const { violations } = await new AxeBuilder({ page }).analyze(); expect(violations.map(({ id, nodes }) => `${id} ${nodes[0]?.html}`)).toEqual([]);
+});
