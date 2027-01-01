@@ -11,3 +11,10 @@ services:
         sync: false
       - key: ENCRYPTION_KEY
         generateValue: true
+      # The other programs for "One order, four programs". Without an address, that station is left out.
+      - key: ORDERFLOW_URL
+        sync: false
+      - key: INVOICEFLOW_URL
+        sync: false
+      - key: TRACEPULSE_URL
+        value: https://tracepulse-9h8c.onrender.com
