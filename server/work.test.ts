@@ -1,3 +1,6 @@
+import { createHmac } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { piecesOf } from "../loom/job";
@@ -10,6 +13,7 @@ import type { ProductInput } from "./products";
 
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined), set: (name: string, value: string) => jar.set(name, value), delete: (name: string) => jar.delete(name) }) }));
+process.env.AGENT_WAIT = "0"; process.env.ENCRYPTION_KEY = "only for the tests, not a secret"; process.env.HOOKS_LOCAL = "1";
 const { sql } = await import("./db"), { migrate } = await import("./migrate"), auth = await import("./auth"), orders = await import("./orders"), stock = await import("./stock"), lists = await import("./lists"), goods = await import("./products"), cloth = await import("./fabric"), inbox = await import("./shop"), bank = await import("./money"), { exampleList, takeOut, writeCsv } = await import("./files"), { startDemo, sweep, keepDemosReady } = await import("./demo"), { handle } = await import("./api");
 let me: import("./auth").Me, people = 0;
 
@@ -101,4 +105,76 @@ test("workspaces, roles and strangers", async () => {
   jar.set("loomstock", token); const { url } = await auth.invite(me, `v${people}@example.com`, "VIEWER"); await auth.join(new URL(url).searchParams.get("token")!, "Vi", "another password"); expect((await call("POST", `orders/${order.id}/status`, { to: "PACKED" })).status).toBe(403); expect((await call("GET", "today")).status).toBe(200); expect((await call("GET", "keys")).status).toBe(403);
   await auth.register({ name: "Eve", company: "Other", email: `eve${people}@example.com`, password: "a good password" }); for (const path of [`orders/${order.id}`, `products/${id}`]) expect((await call("GET", path)).status, path).toBe(404);
   for (const [path, body, status] of [[`orders/${order.id}/status`, { to: "CANCELLED" }, 404], [`products/${id}/count`, { items: [{ variantId: M, counted: 1 }] }, 404], [`rolls/${roll}/measure`, { cm: 5 }, 404], [`fabrics/${fabric}/rolls`, { code: "X", lot: "", place: "", cm: 100 }, 404], ["orders", { customer: { name: "X", phone: "044123123", city: "X", street: "X" }, items: [{ variantId: M, quantity: 1 }], channel: "OTHER", payment: "COD" }, 422]] as const) expect((await call("POST", path, body)).status, path).toBe(status);
+});
+
+// The agent, WhatsApp and the workflows.
+const chats = await import("./chats"), flows = await import("./flows"), { work } = await import("./worker"), { isInside } = await import("./hook"), line = await import("./whatsapp"), { recipes } = await import("../loom/flows");
+/** A small server that answers like the Cloud API and like a program behind a webhook. */
+const calls: { path: string; body: string; headers: import("node:http").IncomingHttpHeaders }[] = []; let isBroken = false;
+const fake = createServer((request, response) => { let body = ""; request.setEncoding("latin1"); request.on("data", (part: string) => (body += part)); request.on("end", () => { calls.push({ path: request.url!, body, headers: request.headers }); response.writeHead(isBroken ? 500 : 200, { "content-type": "application/json" }).end(JSON.stringify(isBroken ? { error: { message: "Try later" } } : request.url!.includes("fields=") ? { display_phone_number: "+383 44 000 000" } : request.url!.endsWith("/media") ? { id: "media-1" } : { messages: [{ id: `wamid.${calls.length}` }] })); }); });
+beforeAll(async () => { await new Promise<void>((done) => fake.listen(0, "127.0.0.1", done)); process.env.WHATSAPP_API = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`; }); afterAll(() => void fake.close());
+beforeEach(() => { calls.length = 0; isBroken = false; });
+let wrote = 0; const shopLine = async () => { const phoneId = String(700_000_000 + ++wrote); await line.connect(me, { phoneId, token: "a token that is long enough", secret: "an app secret of meta" }); return phoneId; };
+const hook = (phoneId: string, value: object, secret = "an app secret of meta") => { const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: phoneId }, ...value } }] }] }); return line.hear(me.workspaceId, new Request("http://localhost/api/whatsapp", { method: "POST", body, headers: { "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}` } })); };
+const text = (from: string, body: string, id = `in-${++wrote}`) => ({ contacts: [{ wa_id: from, profile: { name: "Arta" } }], messages: [{ id, from, timestamp: "1", type: "text", text: { body } }] });
+const sentTexts = () => calls.filter(({ path }) => path.endsWith("/messages")).map(({ body }) => JSON.parse(Buffer.from(body, "latin1").toString("utf8")) as { to: string; type: string; text?: { body: string }; template?: { name: string } });
+const only = async () => { const { rows } = await chats.listChats(me, new URLSearchParams()); expect(rows).toHaveLength(1); return chats.getChat(me, rows[0]!.id); };
+
+test("a customer orders on WhatsApp, and the agent does it alone", async () => {
+  const { id, M } = await dress({ "red-M": 2 }), phoneId = await shopLine(), from = "38344555666";
+  await hook(phoneId, text(from, "Pershendetje, dua luna te kuq M", "same")); await hook(phoneId, text(from, "Pershendetje, dua luna te kuq M", "same")); await work();
+  expect(sentTexts()).toMatchObject([{ to: from, type: "text", text: { body: expect.stringContaining("45.00 €") } }]); await hook(phoneId, text(from, "arta testi, prizren, rruga test 5")); await work(); expect(sentTexts().at(-1)!.text!.body).toContain("Shkruani PO");
+  await hook(phoneId, text(from, "po")); await hook(phoneId, text(from, "po")); await work();
+  const chat = await only(); expect(chat).toMatchObject({ contact: "+38344555666", mode: "AGENT", orders: [{ number: 101, status: "CONFIRMED", total: "47.50" }] }); expect(chat.orders).toHaveLength(1); expect(await at(id, M)).toEqual([2, 1]); await right();
+  expect(chat.said.filter(({ by }) => by === "AGENT").every(({ state }) => state === "SENT")).toBe(true); const last = sentTexts().length; await hook(phoneId, { statuses: [{ id: "wamid.1", status: "read" }] });
+  // Somebody else can't ask for this order, and a false signature isn't read.
+  await hook(phoneId, text("38349111222", "ku eshte porosia 101?")); await work(); expect(sentTexts().slice(last).every(({ text }) => !text!.body.includes("Luna"))).toBe(true); await fails(hook(phoneId, text(from, "po"), "wrong"), 401);
+  // They cancel it in the chat, and the dress is free again.
+  await hook(phoneId, text(from, "dua ta anuloj porosine")); await work(); await hook(phoneId, text(from, "po")); await work(); expect(await at(id, M)).toEqual([2, 0]); await right();
+});
+test("the last dress goes to one person, and the other one hears when it is back", async () => {
+  const { id, M } = await dress({ "red-M": 1 }), flow = await flows.addFlow(me, { recipe: "back" }); await flows.saveFlow(me, flow.id, { isOn: true });
+  const all = [(await chats.startTest(me, false)).id, (await chats.startTest(me, false)).id];
+  await sql`update chats set is_test = false where id = any(${all})`; const hears = async (chat: string, message: string) => { const one = await chats.getChat(me, chat); await chats.receive({ workspaceId: me.workspaceId, contact: one.contact, name: "", text: message }); };
+  for (const chat of all) { await hears(chat, "dua luna te kuq M, Ana Testi, Peja, rruga Test 1"); } await work(); for (const chat of all) expect((await chats.getChat(me, chat)).state.asked).toBe("CONFIRM");
+  await Promise.all(all.map((chat) => hears(chat, "po"))); await work(); expect(await at(id, M)).toEqual([1, 1]); expect((await lists.listOrders(me, new URLSearchParams())).count).toBe(1);
+  const loser = all[(await Promise.all(all.map((chat) => chats.getChat(me, chat)))).findIndex(({ orders: list }) => list.length === 0)]!; await hears(loser, "a e keni luna te kuq M?"); await work(); expect((await chats.getChat(me, loser)).state.asked).toBe("TELL"); await hears(loser, "po"); await work(); expect((await chats.getChat(me, loser)).wishes).toHaveLength(1);
+  await goods.count(me, id, [{ variantId: M, counted: 2 }], null); await work(); const told = await chats.getChat(me, loser); expect(told.said.at(-1)).toMatchObject({ by: "FLOW", text: expect.stringContaining("erdhi përsëri") }); expect(told.wishes).toHaveLength(0);
+  await hears(loser, "po"); await work(); await hears(loser, "po"); await work(); expect((await chats.getChat(me, loser)).orders).toHaveLength(1); expect(await at(id, M)).toEqual([2, 2]); await right();
+});
+test("a person takes over, and the agent is quiet", async () => {
+  await dress({ "red-M": 2 }); const { id } = await chats.startTest(me, false), write = async (message: string) => { await chats.writeAsCustomer(me, id, message); await work(); return chats.getChat(me, id); };
+  expect(await write("pakoja erdhi e demtuar")).toMatchObject({ mode: "PERSON", isUnread: true, reason: expect.stringContaining("demtuar") }); const before = (await write("alo?")).said.length; expect((await write("?")).said).toHaveLength(before + 1);
+  await chats.say(me, id, "Ju shkruaj une"); await chats.setMode(me, id, "AGENT"); expect((await write("sa kushton luna")).said.at(-1)).toMatchObject({ by: "AGENT", intent: "PRICE" });
+  // In the own shop, a test never writes a real order.
+  await write("e kuqe M, Ana Testi, Peja, rruga Test 1"); expect((await write("po")).said.at(-1)!.why).toContain("A test chat: no real order was written"); expect((await lists.listOrders(me, new URLSearchParams())).count).toBe(0);
+  const { id: lesson } = await chats.saveLesson(me, { asks: ["a keni parking"], says: { sq: "Po, para dyqanit." } }); expect((await write("a ka parking te ju? a keni parking")).said.at(-1)).toMatchObject({ intent: "LESSON", text: "Po, para dyqanit." }); await chats.dropLesson(me, lesson); await chats.saveRules(me, { isOn: false, soldOut: "TELL", most: 5, days: "" }); expect((await write("tung")).said.at(-1)!.by).toBe("CUSTOMER");
+  const mine = me; await auth.register({ name: "Eve", company: "Other", email: `eve${++people}@example.com`, password: "a good password" }); const other = (await auth.whoIs())!; await fails(chats.getChat(other, id), 404); await fails(chats.say(other, id, "x"), 404); me = mine;
+});
+test("a risky parcel is asked for first", async () => {
+  const { id, M } = await dress({ "red-M": 3 }), made = await flows.addFlow(me, { recipe: "sure" }); await flows.saveFlow(me, made.id, { isOn: true }); const phoneId = await shopLine(), person = { name: "Ana Testi", phone: "+38344777888", city: "Peja", street: "Test 1" };
+  const first = await buy({ [M]: 1 }, { customer: person }); await work(); expect((await flows.getFlow(me, made.id)).runs[0]).toMatchObject({ status: "DONE", who: "Order 101" }); await go(first.id, "PACKED", "SENT"); await orders.changeStatus(me, first.id, { to: "RETURNED" });
+  // They never wrote, so WhatsApp wouldn't take free text. That is said, and not hidden.
+  const second = await buy({ [M]: 1 }, { customer: person }); await work(); expect((await only()).said.at(-1)).toMatchObject({ by: "FLOW", state: "FAILED", error: expect.stringContaining("24 hours") });
+  await hook(phoneId, text("38344777888", "jo")); await work(); expect(await statusOf(second.id)).toBe("CANCELLED"); expect(await at(id, M)).toEqual([3, 0]); await right(); expect((await flows.getFlow(me, made.id)).runs[0]!.steps.map(({ result }) => result)).toEqual(["DONE", "YES", "WAITING", "NO", "DONE"]);
+  // Nobody answers the third one: a person is called, and only once.
+  const third = await buy({ [M]: 1 }, { customer: person }); await work(); const [run] = (await flows.getFlow(me, made.id)).runs; expect(run!.status).toBe("WAITING"); await flows.skipWait(me, run!.id); await work(); expect(await only()).toMatchObject({ mode: "PERSON", reason: expect.stringContaining("103") }); expect(await statusOf(third.id)).toBe("CONFIRMED"); await fails(flows.skipWait(me, run!.id), 409);
+});
+test("a reminder stops when the customer writes", async () => {
+  await dress({ "red-M": 3 }); const made = await flows.addFlow(me, { recipe: "left" }); await flows.saveFlow(me, made.id, { isOn: true }); const { id } = await chats.startTest(me, false), write = async (message: string) => { await chats.writeAsCustomer(me, id, message); await work(); };
+  await write("dua luna te kuq M"); await write("sa kushton posta?"); await write("Ana Testi"); const states = async () => (await flows.getFlow(me, made.id)).runs.map(({ status }) => status); expect((await states()).filter((one) => one === "WAITING")).toHaveLength(1);
+  const [run] = (await flows.getFlow(me, made.id)).runs; await flows.skipWait(me, run!.id); await work(); expect((await chats.getChat(me, id)).said.at(-1)).toMatchObject({ by: "FLOW", text: "Përshëndetje Ana! Porosia për Luna dress, M është ende e hapur. A ta vazhdojmë? Vetëm shkruani këtu." });
+  await write("po"); await write("Peja, rruga Test 1"); await write("po"); expect((await states()).filter((one) => one === "WAITING")).toHaveLength(0);
+});
+test("other programs hear about it, also when they were away", async () => {
+  const { M } = await dress({ "red-M": 3 }), url = `${process.env.WHATSAPP_API!}/n8n`, graph = { nodes: [{ id: "a", kind: "START" as const, x: 0, y: 0, set: { event: "ORDER_NEW" as const } }, { id: "b", kind: "HOOK" as const, x: 0, y: 1, set: { url: "https://n8n.example.com/webhook/1" } }], wires: [{ from: "a", out: "next", to: "b" }] };
+  const { id } = await flows.addFlow(me, { name: "To n8n" }); await flows.saveFlow(me, id, { graph, isOn: true }); await sql`update flows set graph = replace(graph::text, 'https://n8n.example.com/webhook/1', ${url})::jsonb where id = ${id}`; isBroken = true; const order = await buy({ [M]: 1 }); await work(); expect(calls).toHaveLength(1); expect((await flows.getFlow(me, id)).runs[0]!.steps.at(-1)).toMatchObject({ result: "AGAIN" });
+  isBroken = false; await sql`update runs set due_at = now() where flow_id = ${id}`; await work(); expect(calls).toHaveLength(2); const { secret, runs } = await flows.getFlow(me, id), last = calls[1]!; expect(runs[0]!.status).toBe("DONE"); expect(JSON.parse(Buffer.from(last.body, "latin1").toString("utf8"))).toMatchObject({ event: "ORDER_NEW", orderId: order.id, facts: { order: "101", total: "47.50" } });
+  expect(last.headers["x-loomstock-signature"]).toBe(`sha256=${createHmac("sha256", secret).update(Buffer.from(last.body, "latin1")).digest("hex")}`); expect(last.headers["x-loomstock-key"]).toBe(calls[0]!.headers["x-loomstock-key"]);
+  for (const address of ["127.0.0.1", "10.1.2.3", "169.254.169.254", "192.168.0.1", "::1", "fd00::1", "::ffff:10.0.0.1", "::ffff:7f00:1"]) expect(isInside(address)).toBe(true); expect(isInside("93.184.216.34")).toBe(false); expect(isInside("2606:2800::1")).toBe(false);
+  // A circle would never end, and a broken one can't be switched on.
+  const round = { nodes: [...graph.nodes, { id: "c", kind: "NOTE" as const, x: 0, y: 2, set: { note: "x" } }], wires: [...graph.wires, { from: "b", out: "next", to: "c" }, { from: "c", out: "next", to: "b" }] }; await fails(flows.saveFlow(me, id, { graph: round }), 422, /circle/); for (const { key } of recipes) { const made = await flows.addFlow(me, { recipe: key }); await flows.saveFlow(me, made.id, { isOn: true }); }
+});
+test("the keys of WhatsApp are never stored as text", async () => {
+  await shopLine(); const [row] = await sql<{ token: string; secret: string }[]>`select token, secret from lines where workspace_id = ${me.workspaceId}`; expect(row!.token).not.toContain("token"); expect(JSON.stringify(await line.lineOf(me))).not.toContain("a token"); isBroken = true; await fails(line.connect(me, { phoneId: "123456789", token: "another token, also long", secret: "an app secret of meta" }), 502, /Try later/);
 });

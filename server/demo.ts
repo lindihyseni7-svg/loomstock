@@ -3,6 +3,8 @@ import { money, cents, sum } from "../loom/money";
 import { known, fresh } from "../loom/messages";
 import { startSession } from "./auth";
 import { json, sql } from "./db";
+import { talk } from "./chats";
+import { recipes, startOf } from "../loom/flows";
 import { fillDrafts } from "./orders";
 import { goods } from "../loom/goods";
 import { fabrics, people, tell, variants } from "./story";
@@ -12,9 +14,13 @@ const hours = 24, ahead = 2, day = 86_400_000, shipping = "2.50";
 const from = (rows: object[], shape: string) => sql`from jsonb_to_recordset(${json(rows)}) as r(${sql.unsafe(shape)})`;
 /** What waits in the inbox of a demo. Most of these are the messages from the tests, so nothing here is chosen to look good. */
 const inbox = [["INSTAGRAM", "arta.shembull", known[0]!.text, 0.1], ["WHATSAPP", "+383 44 000 921", "Hej, e dua fustanin vera teget. Gjoksin e kam 94 dhe belin 76, cila madhesi me shkon?", 0.3], ["INSTAGRAM", "rina.demo", known[12]!.text, 0.5], ["VIBER", "Dren Demo", known[17]!.text, 0.8], ["INSTAGRAM", "sample_buyer", known[25]!.text, 1.2], ["FACEBOOK", "Anna Muster", known[10]!.text, 1.7], ["INSTAGRAM", "tea.shembull", fresh[2]!.text, 2.4], ["WHATSAPP", "+383 44 000 934", known[2]!.text, 3.1], ["INSTAGRAM", "blerta_prove", known[1]!.text, 4], ["VIBER", "Elira Testi", known[22]!.text, 5.5], ["INSTAGRAM", "test.kunde", known[16]!.text, 7], ["INSTAGRAM", "fjolla.demo", "A mund ta marr nje fustan te zi M?", 9], ["WHATSAPP", "+383 44 000 957", known[21]!.text, 12], ["FACEBOOK", "Kaltrina Provë", known[19]!.text, 15]] as const;
+const lessons = [
+  [["orari", "a jeni hapur", "opening hours", "are you open", "offnungszeiten"], "Në chat ju përgjigjemi çdo ditë. Dyqani është hapur prej të hënës deri të shtunën, 9–18.", "We answer in the chat every day. The shop is open Monday to Saturday, 9 to 18.", "Im Chat antworten wir jeden Tag. Das Geschäft ist Montag bis Samstag von 9 bis 18 Uhr offen."],
+  [["dhurate", "gift", "geschenk"], "Po, e paketojmë si dhuratë pa pagesë. Vetëm na shkruani kartelën.", "Yes, we wrap it as a gift for free. Just tell us what the card should say.", "Ja, wir verpacken es kostenlos als Geschenk. Schreiben Sie uns einfach den Text für die Karte."],
+] as const;
 async function fill() {
   const { orders, cuts, moves, statements } = await tell(), start = Date.now(), at = (ago: number) => new Date(start - ago).toISOString(), at_ = (ago: number | null) => (ago === null ? null : at(ago));
-  await sql.begin(async (tx) => {
+  const id = await sql.begin(async (tx) => {
     const [workspace] = await tx<{ id: string }[]>`insert into workspaces (name, signature, shipping, is_demo, is_waiting, expires_at, next_order, next_cut) values ('Example Atelier', 'Example Atelier', ${shipping}, true, true, now() + interval '7 days', ${101 + orders.length}, ${1 + cuts.length}) returning id`, id = workspace!.id, mark = randomUUID();
     const [, helper] = await tx<{ id: string; name: string }[]>`insert into users ${tx([["You", "ADMIN"], ["Liri (example)", "STAFF"], ["Dren (example)", "VIEWER"]].map(([name, role], index) => ({ workspace_id: id, name: name!, role: role as "ADMIN", email: `${index}-${mark}@demo.invalid` })))} returning id, name`;
     const own = { workspace_id: id, created_at: at(92 * day) }, cloth = fabrics.map((one) => ({ ...own, id: randomUUID(), name: one.name, color: one.color, hex: one.hex, width: one.width, composition: one.composition, price: one.price })), items = goods.map((one) => ({ ...own, id: randomUUID(), name: one.name, pattern: one.pattern, price: one.price, sizes: one.sizes, words: one.words, notes: json(one.notes), care: one.care })), things = variants.map((one, index) => ({ ...own, created_at: at(92 * day - index), id: randomUUID(), product_id: items[one.product]!.id, fabric_id: cloth[one.fabric]!.id, color: one.color, size: one.size, sku: one.sku, minimum: goods[one.product]!.often >= 6 ? 2 : 1 })), who = people.map((one) => ({ ...own, id: randomUUID(), ...one }));
@@ -37,7 +43,14 @@ async function fill() {
     await tx`insert into events (workspace_id, order_id, cut_id, user_id, actor, kind, message, at) select ${id}, order_id, cut_id, user_id, actor, kind, message, at ${from(events.map(({ ago, ...one }, n) => ({ ...one, n, at: at(ago) })), "n int, order_id uuid, cut_id uuid, user_id uuid, actor text, kind text, message text, at timestamptz")} order by n`;
     const written = orders.map((one, index) => ({ one, index })).slice(-40).map(({ one, index }) => { const name = people[one.person]!.name; return { workspace_id: id, channel: one.channel, sender: one.channel === "INSTAGRAM" ? name.toLowerCase().replace("ë", "e").replace(" ", ".") : name, text: one.text, status: "ORDERED", order_id: rows[index]!.id, at: at(one.at + 9 * 60_000) }; });
     await tx`insert into messages ${tx([...written, ...inbox.map(([channel, sender, text, ago]) => ({ workspace_id: id, channel, sender, text, status: "OPEN", order_id: null, at: at(ago * 3_600_000) }))])}`;
+    await tx`insert into flows ${tx(recipes.map((one, index) => ({ workspace_id: id, name: one.name, is_on: one.key !== "fits", event: startOf(one.graph)!.set.event!, graph: json(one.graph), created_at: at(20 * day - index * 1000) })))}`; await tx`insert into agents (workspace_id, days) values (${id}, '1–3')`;
+    await tx`insert into lessons ${tx(lessons.map(([ask, sq, en, de]) => ({ workspace_id: id, asks: [...ask], says: json({ sq, en, de }) })))}`; return id;
   });
+  // These people are made up, but the answers come from the real agent and the real shelf of this demo.
+  const phoneOf = async (status: string) => (await sql<{ phone: string; name: string }[]>`select c.phone, c.name from orders o join customers c on c.id = o.customer_id where o.workspace_id = ${id} and o.status = ${status}::order_status order by o.created_at desc limit 1`)[0], sent = await phoneOf("SENT"), done = await phoneOf("DELIVERED");
+  await talk(id, "+38344000811", "Blerina Shembull", ["Pershendetje, a keni fustan te zi?", "luna ne M, sa kushton posta?", "po", "Blerina Shembull, Gjakove, rruga Shembull 8", "po"], 200);
+  if (done && done.phone !== sent?.phone) await talk(id, done.phone, done.name, ["Hej, fustani erdhi i demtuar te xhepi"], 95); if (sent) await talk(id, sent.phone, sent.name, ["ku eshte porosia ime?", "flm"], 64);
+  await talk(id, "+4366000000812", "Anna Muster", ["Hallo, ich möchte das Vera Kleid in rost. Brust 94, Taille 76", "Woraus ist es?"], 31); await talk(id, "+38349000813", "Dren Provë", ["Sa kushton xhaketa Dita?", "e dua ne M"], 12);
 }
 export async function startDemo() {
   const take = async () => (await sql<{ id: string }[]>`update workspaces set is_waiting = false, expires_at = now() + ${`${hours} hours`}::interval where id = (select id from workspaces where is_waiting and created_at > now() - interval '20 hours' order by created_at desc limit 1 for update skip locked) returning id`)[0]?.id;
