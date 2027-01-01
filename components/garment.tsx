@@ -13,11 +13,11 @@ const drawings: Record<Pattern, Drawing> = {
   CUSHION: { shape: "M14 16Q50 25 86 16Q78 60 86 104Q50 95 14 104Q22 60 14 16Z", seams: "M19 21Q50 30 81 21Q74 60 81 99Q50 90 19 99Q26 60 19 21ZM30 62Q50 58 70 62M40 48Q44 60 38 74M62 46Q58 60 63 75" },
 };
 export function Garment({ pattern, hex, className, title }: { pattern: Pattern; hex: string | null; className?: string; title?: string }) {
-  const id = useId(), { shape, seams, dots } = drawings[pattern], color = hex || "#d8c3cd", line = `color-mix(in oklab, ${color} 62%, #2b0f22)`;
+  const id = useId(), { shape, seams, dots } = drawings[pattern], color = hex || "#c9cdcb", line = `color-mix(in oklab, ${color} 62%, #17181a)`;
   return <svg viewBox="0 0 100 122" className={className} {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true })}>
     <defs><pattern id={id} width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H1.500V1.500H0zM1.500 1.500H3V3H1.500z" fill="#fff" opacity=".1" /></pattern></defs>
     <path d={shape} fill={color} stroke={line} strokeWidth="1.6" strokeLinejoin="round" /><path d={shape} fill={`url(#${id})`} /><path d={seams} fill="none" stroke={line} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />{dots?.map(([x, y]) => <circle key={y} cx={x} cy={y} r="1.7" fill="#fff" stroke={line} strokeWidth=".8" />)}
   </svg>;
 }
 /** A small piece of cloth with a zigzag edge. */
-export const Swatch = ({ hex, className = "size-6" }: { hex: string; className?: string }) => <span aria-hidden className={`inline-block shrink-0 ${className}`} style={{ filter: "drop-shadow(0 0 .6px #2b0f22) drop-shadow(0 0 .6px #2b0f22)" }}><span className="pinked-all twill block size-full" style={{ backgroundColor: hex }} /></span>;
+export const Swatch = ({ hex, className = "size-6" }: { hex: string; className?: string }) => <span aria-hidden className={`inline-block shrink-0 ${className}`} style={{ filter: "drop-shadow(0 0 .6px #17181a) drop-shadow(0 0 .6px #17181a)" }}><span className="pinked-all twill block size-full" style={{ backgroundColor: hex }} /></span>;

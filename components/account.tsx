@@ -9,11 +9,11 @@ import type { Pattern } from "@/loom/patterns";
 import { Garment } from "./garment";
 import { Button, Field, Logo } from "./ui";
 
-const samples = [["DRESS", "#c0202f"], ["SHIRT", "#8fc1e8"], ["CUSHION", "#b5522b"], ["TROUSERS", "#1f2a4d"], ["BLOUSE", "#e58aa8"], ["JACKET", "#6b6f3a"], ["SKIRT", "#d9c3a0"], ["DRESS", "#1c1a1f"], ["SHIRT", "#f4f1ea"]] as const;
+const samples = [["DRESS", "#c0202f"], ["SHIRT", "#8fc1e8"], ["CUSHION", "#b5522b"], ["TROUSERS", "#1f2a4d"], ["BLOUSE", "#2f6f9f"], ["JACKET", "#6b6f3a"], ["SKIRT", "#d9c3a0"], ["DRESS", "#1c1a1f"], ["SHIRT", "#f4f1ea"]] as const;
 function Frame({ title, children, foot }: { title: string; children: ReactNode; foot?: ReactNode }) {
   return <main className="grid min-h-dvh bg-paper lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
     <div className="flex flex-col px-6 py-6 sm:px-14"><Link href="/" aria-label="LoomStock, start"><Logo /></Link><div className="my-auto w-full max-w-sm py-10"><h1 className="big mb-6 text-5xl">{title}</h1>{children}{foot && <div className="mt-7 text-soft">{foot}</div>}</div></div>
-    <div aria-hidden className="gingham hidden place-items-center bg-rose [--check:72px] lg:grid"><div className="grid grid-cols-3 gap-10">{samples.map(([pattern, hex], index) => <Garment key={index} pattern={pattern as Pattern} hex={hex} className="w-28 drop-shadow-[0_2px_0_rgb(43_15_34/.35)]" />)}</div></div>
+    <div aria-hidden className="gingham hidden place-items-center bg-ink [--check:72px] lg:grid"><div className="grid grid-cols-3 gap-10">{samples.map(([pattern, hex], index) => <Garment key={index} pattern={pattern as Pattern} hex={hex} className="w-28 drop-shadow-[0_2px_0_rgb(23_24_26/.35)]" />)}</div></div>
   </main>;
 }
 type Item = { name: string; label: string; type?: string; complete: string; hint?: string };
@@ -26,7 +26,7 @@ export function DemoButton({ children = "Try the demo", ...rest }: { children?: 
   const [isBusy, setBusy] = useState(false), [error, setError] = useState<string>();
   return <span className="inline-grid gap-1"><Button {...rest} busy={isBusy} onClick={() => { setBusy(true); call("POST", "demo").then(() => location.assign("/app")).catch((problem: Error) => { setError(problem.message); setBusy(false); }); }}>{children}</Button>{error && <span role="alert" className="rounded-sm bg-red-pale px-2 py-1 text-sm text-red">{error}</span>}</span>;
 }
-const Try = () => <p className="flex flex-wrap items-center gap-3 border-t-2 border-dashed border-line pt-6">Only looking around? <DemoButton>Open the demo</DemoButton></p>, link = "font-bold text-rose-deep underline";
+const Try = () => <p className="flex flex-wrap items-center gap-3 border-t-2 border-dashed border-line pt-6">Only looking around? <DemoButton>Open the demo</DemoButton></p>, link = "font-bold text-red underline";
 const password: Item = { name: "password", label: "Password", type: "password", complete: "new-password", hint: "At least 10 letters." }, email: Item = { name: "email", label: "E-mail", type: "email", complete: "email" };
 
 const LoginForm = () => { const params = useSearchParams(); return <>{params.has("again") && <p className="mb-4 rounded-md bg-straw-pale px-3 py-2">You were logged out. Please log in again.</p>}<Form path="login" button="Log in" items={[email, { name: "password", label: "Password", type: "password", complete: "current-password" }]} /></>; };

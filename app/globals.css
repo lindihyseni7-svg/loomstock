@@ -3,24 +3,24 @@
 
 @theme {
   --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
-  --color-ink: #2b0f22; --color-soft: #74526a; --color-line: #f1d5e0; --color-edge: #a3758d; --color-ground: #fdeff4; --color-paper: #ffffff;
-  --color-rose: #d6195e; --color-rose-deep: #a80f47; --color-rose-pale: #ffd9e4; --color-teal: #006d65; --color-mint: #00a693; --color-teal-deep: #00514b; --color-teal-pale: #d3efe9;
+  --color-ink: #17181a; --color-soft: #585d63; --color-line: #e2e4e3; --color-edge: #8a9193; --color-ground: #f2f4f3; --color-paper: #ffffff;
+  --color-teal: #006d65; --color-mint: #00a693; --color-teal-deep: #00514b; --color-teal-pale: #d9efeb; --color-rust: #b5452a;
   --color-straw: #ffc145; --color-straw-pale: #fff0cf; --color-straw-ink: #7a4b00; --color-red: #b0221a; --color-red-pale: #fde4e0;
-  --radius-md: 10px; --radius-lg: 18px; --shadow-high: 0 24px 60px -16px rgb(43 15 34 / .4);
+  --radius-md: 9px; --radius-lg: 14px; --shadow-high: 0 24px 60px -18px rgb(23 24 26 / .38);
 }
 @layer base {
   html { color-scheme: light; scroll-behavior: smooth; scroll-padding-top: 5rem; }
-  body { background: var(--color-ground); color: var(--color-ink); font-size: 15.5px; line-height: 1.45; font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
+  body { background: var(--color-paper); color: var(--color-ink); font-size: 15.5px; line-height: 1.45; font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { text-wrap: balance; }
   button, select, summary { cursor: pointer; } button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; }
   ::selection { background: var(--color-straw); color: var(--color-ink); }
-  dialog { margin: auto; color: inherit; } dialog::backdrop { background: rgb(43 15 34 / .55); }
+  dialog { margin: auto; color: inherit; } dialog::backdrop { background: rgb(23 24 26 / .55); }
 }
 @utility big { font-weight: 700; letter-spacing: -.03em; line-height: 1.02; }
 @utility head { font-weight: 700; letter-spacing: -.015em; }
 @utility num { font-variant-numeric: tabular-nums; }
-@utility field { width: 100%; min-height: 42px; border: 1.5px solid var(--color-edge); border-radius: 10px; background: var(--color-paper); color: var(--color-ink); padding: 7px 12px; font-size: 15.5px; &::placeholder { color: #80637a; } &[aria-invalid="true"] { border-color: var(--color-red); } &:disabled { background: var(--color-ground); } }
+@utility field { width: 100%; min-height: 42px; border: 1.5px solid var(--color-edge); border-radius: 10px; background: var(--color-paper); color: var(--color-ink); padding: 7px 12px; font-size: 15.5px; &::placeholder { color: #6b7177; } &[aria-invalid="true"] { border-color: var(--color-red); } &:disabled { background: var(--color-ground); } }
 @utility wrap { width: min(100% - 32px, 1240px); margin-inline: auto; }
 /* The zigzag of pinking shears, so the cloth doesn't fray. */
 @utility pinked { mask: linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from 315deg at 50% 7px, #000 90deg, #0000 0) bottom / 14px 7.5px repeat-x; }
